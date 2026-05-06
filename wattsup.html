@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="description" content="WattsUp — Ton coach cyclisme IA. Plans d'entraînement personnalisés, suivi des sorties, zones FC et puissance."/>
+<title>WattsUp · Cycling Coach IA</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fraunces:ital,wght@0,400;0,600;1,400;1,600&family=JetBrains+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --bg-elevated: #161c24;
+    --bg-card: #111720;
+    --ink: #e6e4df;
+    --ink-dim: #8b929a;
+    --ink-faint: #565c63;
+    --accent: #00FFB2;
+    --accent-glow: rgba(0,255,178,0.15);
+    --accent-warm: #F5A623;
+    --accent-cool: #4A9EFF;
+    --danger: #FF4D4D;
+    --line: #232b35;
+    --line-soft: #1a2028;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Fraunces', Georgia, serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at top left, rgba(0,255,178,0.05) 0%, transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(74,158,255,0.04) 0%, transparent 50%);
+    min-height: 100vh;
+  }
+
+  /* API BANNER */
+  #api-banner {
+    background: #080c11; border-bottom: 1px solid var(--line);
+    color: var(--ink-faint); padding: 10px 20px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  #api-banner input {
+    flex: 1; padding: 6px 10px; border-radius: 6px;
+    border: 1px solid var(--line); font-size: 12px;
+    background: var(--bg-card); color: var(--ink); outline: none;
+    min-width: 200px; max-width: 380px; font-family: 'JetBrains Mono', monospace; transition: border-color 0.2s;
+  }
+  #api-banner input:focus { border-color: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  #api-banner button {
+    padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+    background: transparent; color: var(--accent); font-size: 11px; font-weight: 700;
+    cursor: pointer; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.08em; transition: all 0.15s;
+  }
+  #api-banner button:hover { background: var(--accent); color: #000; }
+  #api-key-status { color: var(--ink-faint); font-size: 11px; }
+
+  .container { max-width: 740px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* HEADER */
+  .app-header { padding: 40px 20px 32px; margin: 0 -20px; border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+  .app-header::before { content: ''; position: absolute; top: -60%; right: -10%; width: 400px; height: 400px; background: radial-gradient(circle, rgba(0,255,178,0.08) 0%, transparent 70%); pointer-events: none; }
+  .header-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; gap: 10px; text-shadow: 0 0 10px rgba(0,255,178,0.4); }
+  .header-eyebrow::before { content: ''; width: 20px; height: 1px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .app-title-wrap { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+  .app-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(52px, 14vw, 80px); line-height: 0.9; letter-spacing: 0.02em; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.7)) drop-shadow(0 2px 6px rgba(0,0,0,0.5)); }
+  .app-title .watts { color: #ffffff; text-shadow: 0 0 20px rgba(255,255,255,0.2), 0 0 40px rgba(255,255,255,0.08); }
+  .app-title .up { color: var(--accent); text-shadow: 0 0 12px rgba(0,255,178,0.55), 0 0 28px rgba(0,255,178,0.25); }
+  .app-tagline { font-family: 'Fraunces', serif; font-style: italic; font-size: 14px; color: var(--ink-dim); max-width: 260px; line-height: 1.4; padding-bottom: 6px; }
+  .header-meta { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); display: flex; gap: 24px; flex-wrap: wrap; }
+  .header-meta strong { color: var(--ink); font-size: 13px; display: block; }
+
+  /* NAV */
+  .nav { display: flex; gap: 6px; padding: 12px 0; margin-bottom: 24px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-btn { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 9px 16px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; color: var(--ink-dim); transition: all 0.18s; white-space: nowrap; flex-shrink: 0; text-shadow: 0 0 8px rgba(230,228,223,0.1); }
+  .nav-btn:hover:not(.active) { border-color: var(--ink-faint); color: var(--ink); background: var(--bg-elevated); text-shadow: 0 0 12px rgba(230,228,223,0.25); }
+  .nav-btn.active { background: rgba(0,255,178,0.08); border-color: var(--accent); color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); text-shadow: 0 0 8px rgba(0,255,178,0.5); }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ONBOARDING */
+  .onboarding { background: var(--bg-card); border: 1px solid rgba(0,255,178,0.15); border-radius: 14px; padding: 24px; margin-bottom: 16px; }
+  .onboarding-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--ink); letter-spacing: 0.04em; margin-bottom: 6px; }
+  .onboarding-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); margin-bottom: 20px; line-height: 1.6; }
+  .onboarding-steps { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ob-step { flex: 1; min-width: 140px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.18s; }
+  .ob-step:hover { border-color: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
+  .ob-step.done { border-color: rgba(0,255,178,0.3); background: rgba(0,255,178,0.04); }
+  .ob-num { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 0.1em; margin-bottom: 6px; }
+  .ob-label { font-family: 'Bebas Neue', sans-serif; font-size: 16px; color: var(--ink); letter-spacing: 0.04em; }
+  .ob-desc { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); margin-top: 3px; line-height: 1.5; }
+
+  /* METRICS */
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .metric { background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; position: relative; overflow: hidden; }
+  .metric::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--m-accent, var(--accent)); box-shadow: 0 0 8px var(--m-glow, var(--accent-glow)); }
+  .metric-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--ink-faint); margin-bottom: 8px; }
+  .metric-value { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--ink); line-height: 1; }
+  .metric-unit { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-dim); }
+
+  /* CARD */
+  .card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; margin-bottom: 12px; }
+  .section-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 0.04em; color: var(--ink); margin-bottom: 16px; }
+  .section-num { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.2em; color: var(--accent); margin-bottom: 6px; text-transform: uppercase; text-shadow: 0 0 8px var(--accent-glow); }
+
+  /* CHART */
+  .chart-wrap { margin: 4px 0 8px; position: relative; height: 80px; }
+  .chart-labels { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--ink-faint); margin-top: 4px; }
+
+  /* PROGRESS */
+  .progress-wrap { background: var(--line); border-radius: 99px; height: 6px; overflow: hidden; margin: 10px 0 6px; }
+  .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #00ffcc); box-shadow: 0 0 8px rgba(0,255,178,0.35); transition: width 0.5s ease; }
+  .progress-label { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); margin-bottom: 2px; }
+  .progress-result { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); margin-top: 6px; text-shadow: 0 0 6px var(--accent-glow); }
+
+  /* ZONES */
+  .zone-row-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  .zone-lbl { width: 100px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.1em; }
+  .zone-bar { flex: 1; background: var(--line); border-radius: 99px; height: 8px; overflow: hidden; }
+  .zone-fill { height: 100%; border-radius: 99px; }
+  .zone-pct { width: 32px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-dim); text-align: right; }
+
+  /* NEXT SESSION */
+  .next-session { display: flex; align-items: center; gap: 16px; }
+  .next-day-badge { background: rgba(0,255,178,0.06); border: 1px solid rgba(0,255,178,0.15); border-radius: 10px; padding: 12px 16px; text-align: center; flex-shrink: 0; }
+  .next-day-name { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: var(--accent); line-height: 1; text-shadow: 0 0 10px rgba(0,255,178,0.35); }
+  .next-day-date { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); margin-top: 2px; }
+  .next-session-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--ink); }
+  .next-session-detail { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--ink-dim); margin-top: 4px; }
+  .next-session-note { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); margin-top: 3px; }
+
+  /* AI BANNER */
+  .ai-banner { background: rgba(0,255,178,0.04); border: 1px solid rgba(0,255,178,0.12); border-radius: 10px; padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent); margin-bottom: 14px; line-height: 1.6; }
+  .ai-banner strong { font-size: 14px; display: block; margin-bottom: 3px; font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.04em; font-weight: 400; }
+
+  /* PLAN */
+  .week-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .week-title { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--ink); letter-spacing: 0.04em; }
+  .week-charge { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; }
+  .day-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .day-row:last-child { border-bottom: none; }
+  .day-name { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.15em; color: var(--ink-faint); width: 36px; flex-shrink: 0; }
+  .session-name { font-size: 13px; color: var(--ink); font-family: 'Fraunces', serif; }
+  .session-detail { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); margin-top: 2px; }
+
+  /* BADGES */
+  .badge { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; padding: 3px 9px; border-radius: 99px; white-space: nowrap; letter-spacing: 0.1em; text-transform: uppercase; }
+  .badge-repos { background: rgba(255,255,255,0.03); color: var(--ink-faint); border: 1px solid var(--line); }
+  .badge-endurance { background: rgba(0,255,178,0.06); color: var(--accent); border: 1px solid rgba(0,255,178,0.18); }
+  .badge-seuil { background: rgba(74,158,255,0.08); color: var(--accent-cool); border: 1px solid rgba(74,158,255,0.2); }
+  .badge-intensite { background: rgba(255,77,77,0.08); color: var(--danger); border: 1px solid rgba(255,77,77,0.2); }
+  .badge-sortie { background: rgba(245,166,35,0.08); color: var(--accent-warm); border: 1px solid rgba(245,166,35,0.2); }
+
+  /* FORMS */
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--ink-faint); display: block; margin-bottom: 8px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  select, input[type="number"], input[type="text"] { width: 100%; padding: 10px 12px; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); height: 40px; outline: none; font-family: 'Fraunces', serif; transition: all 0.15s; }
+  select:focus, input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,255,178,0.08); }
+  .optional-tag { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-warm); border: 1px solid rgba(245,166,35,0.3); background: rgba(245,166,35,0.06); padding: 2px 7px; border-radius: 99px; margin-left: 8px; vertical-align: middle; }
+  .ftp-hint { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); margin-top: 6px; line-height: 1.6; padding: 8px 12px; background: rgba(245,166,35,0.04); border: 1px solid rgba(245,166,35,0.1); border-radius: 8px; }
+  .ftp-hint strong { color: var(--accent-warm); }
+  .toggle-group { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .toggle-btn { flex: 1; padding: 10px 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; background: none; border: none; cursor: pointer; color: var(--ink-faint); transition: all 0.15s; }
+  .toggle-btn.active { background: rgba(0,255,178,0.08); color: var(--accent); text-shadow: 0 0 8px rgba(0,255,178,0.35); }
+  .info-box { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); margin-top: 8px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line-soft); border-radius: 8px; line-height: 1.6; }
+
+  /* BUTTONS */
+  .btn-primary { background: var(--accent); color: #000; border: none; border-radius: 8px; padding: 13px 20px; font-family: 'Bebas Neue', sans-serif; font-size: 17px; letter-spacing: 0.08em; cursor: pointer; width: 100%; margin-top: 8px; transition: all 0.2s; box-shadow: 0 0 16px rgba(0,255,178,0.2), 0 4px 12px rgba(0,0,0,0.4); }
+  .btn-primary:hover { background: #00ffcc; box-shadow: 0 0 24px rgba(0,255,178,0.35), 0 6px 18px rgba(0,0,0,0.4); transform: translateY(-1px); }
+  .btn-primary:disabled { background: #1a3d30; color: var(--ink-faint); cursor: not-allowed; box-shadow: none; transform: none; }
+  .btn-secondary { background: transparent; color: var(--ink-dim); border: 1px solid var(--line); border-radius: 8px; padding: 11px 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; width: 100%; margin-top: 8px; transition: all 0.15s; text-shadow: 0 0 8px rgba(230,228,223,0.1); }
+  .btn-secondary:hover { border-color: var(--ink-dim); color: var(--ink); text-shadow: 0 0 12px rgba(230,228,223,0.25); }
+  .btn-sm { padding: 7px 14px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; border-radius: 7px; cursor: pointer; transition: all 0.15s; border: 1px solid var(--accent); background: rgba(0,255,178,0.08); color: var(--accent); }
+  .btn-sm:hover { background: var(--accent); color: #000; }
+
+  /* SPINNER / ERROR */
+  .spinner-wrap { display: none; text-align: center; padding: 24px; color: var(--ink-faint); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-box { display: none; padding: 12px 14px; background: rgba(255,77,77,0.06); border: 1px solid rgba(255,77,77,0.2); border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--danger); margin: 10px 0; line-height: 1.6; }
+
+  /* BIERE */
+  .biere-banner { background: rgba(245,166,35,0.06); border: 1px dashed rgba(245,166,35,0.3); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; display: flex; align-items: center; gap: 14px; }
+  .biere-emoji { font-size: 30px; flex-shrink: 0; }
+  .biere-title { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--accent-warm); letter-spacing: 0.04em; margin-bottom: 3px; }
+  .biere-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-faint); line-height: 1.6; }
+
+  /* LOG */
+  .log-entry { display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
+  .log-entry:last-child { border-bottom: none; }
+  .log-date { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); width: 68px; flex-shrink: 0; line-height: 1.4; }
+  .log-info { flex: 1; }
+  .log-name { font-family: 'Fraunces', serif; font-size: 14px; color: var(--ink); }
+  .log-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); margin-top: 2px; }
+  .log-dist { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--ink); }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg-card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; width: 90%; max-width: 440px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--ink); letter-spacing: 0.04em; margin-bottom: 20px; }
+  .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .modal-actions .btn-primary, .modal-actions .btn-secondary { flex: 1; margin-top: 0; }
+
+  /* SYNC */
+  .sync-row { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+  .sync-row:last-child { border-bottom: none; }
+  .sync-logo { width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; flex-shrink: 0; color: white; }
+  .sync-info { flex: 1; }
+  .sync-name { font-family: 'Fraunces', serif; font-size: 14px; color: var(--ink); }
+  .sync-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-faint); margin-top: 2px; }
+  .btn-sync { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--line); background: none; cursor: pointer; color: var(--ink-faint); white-space: nowrap; transition: all 0.15s; }
+  .btn-sync:hover { border-color: var(--ink-dim); color: var(--ink); }
+  .btn-sync.connected { background: rgba(0,255,178,0.06); color: var(--accent); border-color: rgba(0,255,178,0.2); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--bg-card); border: 1px solid var(--accent); color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 10px 20px; border-radius: 99px; box-shadow: 0 0 20px var(--accent-glow); transition: transform 0.35s cubic-bezier(.34,1.56,.64,1); z-index: 200; white-space: nowrap; pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 520px) {
+    .form-row, .grid-2, .modal-row, .onboarding-steps { grid-template-columns: 1fr; }
+    .onboarding-steps { flex-direction: column; }
+    .nav-btn { font-size: 9px; padding: 8px 10px; }
+    .metric-value { font-size: 26px; }
+    .modal { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- BARRE API -->
+<div id="api-banner">
+  <span style="letter-spacing:0.12em;text-transform:uppercase;white-space:nowrap;">🔑 Clé API</span>
+  <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." autocomplete="off"/>
+  <button onclick="saveKey()">ENREGISTRER</button>
+  <span id="api-key-status">Non configurée</span>
+</div>
+
+<!-- HEADER -->
+<div class="app-header">
+  <div class="container">
+    <div class="header-eyebrow">Cycling Coach · Performance</div>
+    <div class="app-title-wrap">
+      <div class="app-title"><span class="watts">Watts</span><span class="up">Up</span></div>
+      <div class="app-tagline">L'appli qui te fait mal aux jambes. Et qui te donne envie de recommencer.</div>
+    </div>
+    <div class="header-meta">
+      <span><strong id="meta-name">Mon compte</strong><small>Athlète</small></span>
+      <span><strong id="meta-niveau">—</strong><small>Niveau</small></span>
+      <span><strong id="meta-objectif">—</strong><small>Objectif</small></span>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showPage('accueil',this)">Dashboard</button>
+    <button class="nav-btn" onclick="showPage('plan',this)">Mon Plan</button>
+    <button class="nav-btn" onclick="showPage('generateur',this)">Générateur IA</button>
+    <button class="nav-btn" onclick="showPage('suivi',this)">Suivi</button>
+    <button class="nav-btn" onclick="showPage('sync',this)">Sync</button>
+  </nav>
+
+  <!-- DASHBOARD -->
+  <div id="accueil" class="page active">
+    <div class="onboarding" id="onboarding-block">
+      <div class="onboarding-title">Bienvenue sur WattsUp 👋</div>
+      <div class="onboarding-sub">3 étapes pour démarrer · Suis le fil, ça prend 2 minutes.</div>
+      <div class="onboarding-steps">
+        <div class="ob-step" id="ob1" onclick="goToGen()">
+          <div class="ob-num" id="ob1-num">01 · FAIRE</div>
+          <div class="ob-label">Générer mon plan</div>
+          <div class="ob-desc">Dis-nous ton niveau et ton objectif, l'IA fait le reste.</div>
+        </div>
+        <div class="ob-step" id="ob2" onclick="showPage('sync', document.querySelectorAll('.nav-btn')[4])">
+          <div class="ob-num">02 · CONNECTER</div>
+          <div class="ob-label">Sync GPS</div>
+          <div class="ob-desc">Garmin, Strava, Wahoo… ou saisie manuelle si pas de GPS.</div>
+        </div>
+        <div class="ob-step" id="ob3" onclick="showPage('suivi', document.querySelectorAll('.nav-btn')[3])">
+          <div class="ob-num">03 · SUIVRE</div>
+          <div class="ob-label">Logger mes sorties</div>
+          <div class="ob-desc">Chaque sortie enregistrée, les stats se mettent à jour.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-label">Cette semaine</div><div class="metric-value" id="dash-km">0<span class="metric-unit"> km</span></div></div>
+      <div class="metric" style="--m-accent:var(--accent-warm);--m-glow:rgba(245,166,35,0.2);"><div class="metric-label">Dénivelé</div><div class="metric-value" id="dash-dplus">0<span class="metric-unit"> m</span></div></div>
+      <div class="metric" style="--m-accent:var(--accent-cool);--m-glow:rgba(74,158,255,0.2);"><div class="metric-label">Sorties</div><div class="metric-value" id="dash-sorties">0</div></div>
+    </div>
+
+    <div class="card">
+      <div class="section-num">01 / Évolution</div>
+      <div class="section-title">Kilomètres · 8 semaines</div>
+      <div class="chart-wrap"><canvas id="chartKm" height="80"></canvas></div>
+      <div class="chart-labels" id="chartLabels"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-num">02 / Progression</div>
+      <div class="section-title">Mensuel</div>
+      <div class="progress-label"><span>Objectif · <span id="obj-km">500</span> km</span><span><span id="done-km">0</span> km réalisés</span></div>
+      <div class="progress-wrap"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="progress-result" id="progress-result">0% — Commence ta première sortie !</div>
+    </div>
+
+    <div class="card">
+      <div class="section-num">03 / Zones d'intensité</div>
+      <div class="section-title">Répartition</div>
+      <div class="zone-row-wrap"><span class="zone-lbl">Z1 Récup</span><div class="zone-bar"><div class="zone-fill" style="width:15%;background:rgba(0,255,178,0.25);"></div></div><span class="zone-pct">15%</span></div>
+      <div class="zone-row-wrap"><span class="zone-lbl">Z2 Endurance</span><div class="zone-bar"><div class="zone-fill" style="width:50%;background:var(--accent);box-shadow:0 0 5px rgba(0,255,178,0.35);"></div></div><span class="zone-pct">50%</span></div>
+      <div class="zone-row-wrap"><span class="zone-lbl">Z3 Tempo</span><div class="zone-bar"><div class="zone-fill" style="width:20%;background:var(--accent-cool);"></div></div><span class="zone-pct">20%</span></div>
+      <div class="zone-row-wrap"><span class="zone-lbl">Z4 Seuil</span><div class="zone-bar"><div class="zone-fill" style="width:10%;background:var(--accent-warm);"></div></div><span class="zone-pct">10%</span></div>
+      <div class="zone-row-wrap"><span class="zone-lbl">Z5 VO2max</span><div class="zone-bar"><div class="zone-fill" style="width:5%;background:var(--danger);"></div></div><span class="zone-pct">5%</span></div>
+    </div>
+
+    <div class="card" id="next-session-card">
+      <div class="section-num">04 / Prochaine séance</div>
+      <div id="next-session-empty" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink-faint);padding:8px 0;">Génère ton plan pour voir ta prochaine séance ici.</div>
+      <div class="next-session" id="next-session-content" style="display:none;margin-top:4px;">
+        <div class="next-day-badge">
+          <div class="next-day-name" id="next-day">—</div>
+          <div class="next-day-date" id="next-date"></div>
+        </div>
+        <div>
+          <div class="next-session-title" id="next-title">—</div>
+          <div class="next-session-detail" id="next-detail"></div>
+          <div class="next-session-note" id="next-note"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MON PLAN -->
+  <div id="plan" class="page">
+    <div id="plan-empty">
+      <div class="onboarding">
+        <div class="onboarding-title">Aucun plan actif</div>
+        <div class="onboarding-sub">Génère ton plan personnalisé avec l'IA pour le voir apparaître ici.</div>
+        <button class="btn-primary" style="max-width:280px;margin-top:0;" onclick="goToGen()">✦ Générer mon plan</button>
+      </div>
+    </div>
+    <div id="plan-content" style="display:none;">
+      <div class="ai-banner" id="plan-banner"><strong id="plan-titre"></strong><span id="plan-desc"></span></div>
+      <div id="plan-weeks"></div>
+    </div>
+  </div>
+
+  <!-- GÉNÉRATEUR IA -->
+  <div id="generateur" class="page">
+    <div class="card">
+      <div class="section-num">IA / Générateur</div>
+      <div class="section-title">Créer mon plan</div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Niveau</label>
+          <select id="niveau"><option>Débutant</option><option selected>Intermédiaire</option><option>Confirmé</option><option>Expert</option><option>🍺 Bière Méritée</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Objectif</label>
+          <select id="objectif"><option>Condition physique générale</option><option selected>Gran Fondo (160 km)</option><option>Randonnée longue distance</option><option>Compétition sportive</option><option>Perte de poids</option><option>🍺 Mériter la bière du midi</option></select>
+        </div>
+      </div>
+
+      <div class="biere-banner" id="biere-banner" style="display:none;">
+        <div class="biere-emoji">🍺</div>
+        <div><div class="biere-title">Mode Bière Méritée activé</div><div class="biere-sub">On pédale tranquille, on rigole en groupe, et surtout… on mérite vraiment ce qu'on mange à midi. Aucun KOM ne sera tenté. Aucun regret non plus.</div></div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Sorties / semaine</label>
+          <select id="sorties"><option>2 sorties</option><option>3 sorties</option><option selected>4 sorties</option><option>5 sorties</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Durée du plan</label>
+          <select id="duree"><option>4 semaines</option><option>6 semaines</option><option selected>8 semaines</option><option>12 semaines</option></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Mode d'intensité</label>
+        <div class="toggle-group">
+          <button class="toggle-btn active" id="btn-fc" onclick="setMode('fc')">Fréquence cardiaque</button>
+          <button class="toggle-btn" id="btn-rpe" onclick="setMode('rpe')">Ressenti RPE — sans capteur</button>
+        </div>
+      </div>
+
+      <div id="zone-fc">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">FC max (bpm)</label>
+            <input type="number" id="fcmax" value="182" min="140" max="220"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">FTP watts <span class="optional-tag">Optionnel</span></label>
+            <input type="number" id="ftp" placeholder="Ex : 220 W" min="100" max="450"/>
+            <div class="ftp-hint">Pas de capteur de puissance ? <strong>Aucun problème</strong> — le plan sera basé sur ta FC. Le FTP affine les zones si tu as un capteur.</div>
+          </div>
+        </div>
+        <div class="info-box">Zones exprimées en bpm. Si FTP renseigné, les watts sont ajoutés en complément.</div>
+      </div>
+
+      <div id="zone-rpe" style="display:none;">
+        <div class="info-box">Intensités exprimées sur l'échelle RPE 1–10. Aucun capteur requis.</div>
+      </div>
+
+      <div class="form-group" style="margin-top:14px;">
+        <label class="form-label">Contraintes</label>
+        <select id="contraintes"><option>Aucune contrainte particulière</option><option>Pas de séances le week-end</option><option>Privilégier les sorties longues</option><option>Intégrer du fractionné</option><option>Récupération renforcée</option><option>🍺 Finir avant 12h pour le repas</option></select>
+      </div>
+
+      <div id="gen-spinner" class="spinner-wrap"><span class="spinner"></span>Génération du plan en cours…</div>
+      <div id="gen-error" class="error-box"></div>
+      <div id="gen-result"></div>
+      <button class="btn-primary" id="btn-gen" onclick="genererPlan()">✦ Générer mon plan avec l'IA</button>
+    </div>
+  </div>
+
+  <!-- SUIVI -->
+  <div id="suivi" class="page">
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-label">Total ce mois</div><div class="metric-value" id="suivi-total">0<span class="metric-unit"> km</span></div></div>
+      <div class="metric" style="--m-accent:var(--accent-warm);--m-glow:rgba(245,166,35,0.2);"><div class="metric-label">Temps selle</div><div class="metric-value" id="suivi-temps">0<span class="metric-unit">h</span></div></div>
+      <div class="metric" style="--m-accent:var(--accent-cool);--m-glow:rgba(74,158,255,0.2);"><div class="metric-label">Sorties</div><div class="metric-value" id="suivi-nb">0</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div><div class="section-num">Activités</div><div class="section-title" style="margin-bottom:0;">Récentes</div></div>
+        <button class="btn-sm" onclick="openModal()">+ Ajouter</button>
+      </div>
+      <div id="log-list">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ink-faint);padding:12px 0;text-align:center;">Aucune sortie enregistrée · Clique sur "+ Ajouter"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SYNC -->
+  <div id="sync" class="page">
+    <div class="card">
+      <div class="section-num">Connexions</div>
+      <div class="section-title">Compteurs GPS</div>
+      <p style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-faint);margin-bottom:18px;line-height:1.7;">Import automatique après chaque sortie via API officielle.</p>
+      <div class="sync-row"><div class="sync-logo" style="background:#FF6B00;">GA</div><div class="sync-info"><div class="sync-name">Garmin Connect</div><div class="sync-sub">Edge 130, 530, 830, 1030, Fenix…</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+      <div class="sync-row"><div class="sync-logo" style="background:#FC4C02;">ST</div><div class="sync-info"><div class="sync-name">Strava</div><div class="sync-sub">Import automatique de toutes vos activités</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+      <div class="sync-row"><div class="sync-logo" style="background:#E10600;">WH</div><div class="sync-info"><div class="sync-name">Wahoo ELEMNT</div><div class="sync-sub">Bolt, Roam, Ace…</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+      <div class="sync-row"><div class="sync-logo" style="background:#222;">CC</div><div class="sync-info"><div class="sync-name">Coros</div><div class="sync-sub">Pace, Vertix, Apex Pro…</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+      <div class="sync-row"><div class="sync-logo" style="background:#005CA9;">PL</div><div class="sync-info"><div class="sync-name">Polar Flow</div><div class="sync-sub">Vantage, Grit X, Ignite…</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+      <div class="sync-row"><div class="sync-logo" style="background:#1a1a2e;">SU</div><div class="sync-info"><div class="sync-name">Suunto</div><div class="sync-sub">Suunto 9, Race, Vertical…</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+      <div class="sync-row"><div class="sync-logo" style="background:#0082C8;">BR</div><div class="sync-info"><div class="sync-name">Bryton</div><div class="sync-sub">Rider 750, 420, 320…</div></div><button class="btn-sync" onclick="connecter(this)">Connecter</button></div>
+    </div>
+    <div class="card">
+      <div class="section-num">Sans GPS</div>
+      <div class="section-title">Saisie manuelle</div>
+      <p style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-faint);line-height:1.7;margin-bottom:16px;">Importez un fichier GPX / FIT ou saisissez manuellement.</p>
+      <div class="grid-2">
+        <button class="btn-secondary" onclick="showPage('suivi',document.querySelectorAll('.nav-btn')[3]);openModal();">Saisie manuelle</button>
+        <button class="btn-primary" style="margin-top:0;">Importer GPX / FIT</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Ajouter une sortie</div>
+    <div class="form-group">
+      <label class="form-label">Nom de la sortie</label>
+      <input type="text" id="m-nom" placeholder="Ex : Sortie endurance matinale"/>
+    </div>
+    <div class="modal-row">
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Distance (km)</label>
+        <input type="number" id="m-km" placeholder="45" min="1" max="500"/>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Durée (min)</label>
+        <input type="number" id="m-dur" placeholder="90" min="10" max="600"/>
+      </div>
+    </div>
+    <div class="modal-row" style="margin-top:14px;">
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Dénivelé (m)</label>
+        <input type="number" id="m-dplus" placeholder="320" min="0"/>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label">Type</label>
+        <select id="m-type"><option>Endurance</option><option>Seuil</option><option>Intensité</option><option>Longue</option><option>Récupération</option></select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="ajouterSortie()">✦ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+let apiKey = localStorage.getItem('wu_api_key') || '';
+let weekData = [0,0,0,0,0,0,0,0];
+let weekLabels = ['S-7','S-6','S-5','S-4','S-3','S-2','S-1','Cette sem.'];
+let totalKm = 0, totalSorties = 0, totalMinutes = 0, totalDplus = 0;
+let firstLog = true;
+
+if (apiKey) {
+  document.getElementById('api-key-input').value = apiKey;
+  document.getElementById('api-key-status').textContent = 'Clé enregistrée ✓';
+  document.getElementById('api-key-status').style.color = 'var(--accent)';
+}
+
+// ── API KEY ────────────────────────────────────────────
+function saveKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val.startsWith('sk-ant')) { alert('Clé invalide — elle doit commencer par sk-ant-…'); return; }
+  apiKey = val;
+  localStorage.setItem('wu_api_key', apiKey);
+  document.getElementById('api-key-status').textContent = 'Clé enregistrée ✓';
+  document.getElementById('api-key-status').style.color = 'var(--accent)';
+  showToast('Clé API enregistrée ✓');
+}
+
+// ── NAV ────────────────────────────────────────────────
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (id === 'accueil') setTimeout(drawChart, 50);
+}
+function goToGen() {
+  showPage('generateur', document.querySelectorAll('.nav-btn')[2]);
+}
+
+// ── CHART ──────────────────────────────────────────────
+function drawChart() {
+  const canvas = document.getElementById('chartKm');
+  if (!canvas) return;
+  const W = canvas.parentElement.offsetWidth || 680;
+  canvas.width = W; canvas.height = 80;
+  const ctx = canvas.getContext('2d');
+  const H = 80, max = Math.max(...weekData, 10) * 1.2;
+  const pad = { l:4, r:4, t:10, b:4 };
+  ctx.clearRect(0,0,W,H);
+  const xs = weekData.map((_,i) => pad.l + (i/(weekData.length-1))*(W-pad.l-pad.r));
+  const ys = weekData.map(v => H - pad.b - ((v/max)*(H-pad.t-pad.b)));
+  // Fill
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(0,255,178,0.15)');
+  grad.addColorStop(1,'rgba(0,255,178,0)');
+  ctx.beginPath(); ctx.moveTo(xs[0],H);
+  xs.forEach((x,i) => ctx.lineTo(x,ys[i]));
+  ctx.lineTo(xs[xs.length-1],H); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  // Line
+  ctx.beginPath();
+  xs.forEach((x,i) => i===0 ? ctx.moveTo(x,ys[i]) : ctx.lineTo(x,ys[i]));
+  ctx.strokeStyle='#00FFB2'; ctx.lineWidth=2;
+  ctx.shadowColor='rgba(0,255,178,0.4)'; ctx.shadowBlur=6; ctx.stroke(); ctx.shadowBlur=0;
+  // Dots + labels
+  xs.forEach((x,i) => {
+    if (weekData[i] === 0) return;
+    ctx.beginPath(); ctx.arc(x,ys[i],i===xs.length-1?5:3,0,Math.PI*2);
+    ctx.fillStyle = i===xs.length-1?'#00FFB2':'rgba(0,255,178,0.5)'; ctx.fill();
+    ctx.fillStyle = i===xs.length-1?'#00FFB2':'rgba(230,228,223,0.4)';
+    ctx.font = `${i===xs.length-1?'bold ':''}10px "JetBrains Mono"`;
+    ctx.textAlign='center'; ctx.fillText(weekData[i]+'km',x,ys[i]-9);
+  });
+  // Labels bas
+  const labelsEl = document.getElementById('chartLabels');
+  if (labelsEl) labelsEl.innerHTML = weekLabels.map((l,i) =>
+    `<span style="color:${i===weekLabels.length-1?'var(--accent)':'var(--ink-faint)'};font-size:9px;">${l}</span>`
+  ).join('');
+}
+
+// ── MODAL ──────────────────────────────────────────────
+function openModal() { document.getElementById('modal').classList.add('open'); }
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+function ajouterSortie() {
+  const nom = document.getElementById('m-nom').value.trim() || 'Sortie vélo';
+  const km = parseInt(document.getElementById('m-km').value) || 0;
+  const dur = parseInt(document.getElementById('m-dur').value) || 0;
+  const dplus = parseInt(document.getElementById('m-dplus').value) || 0;
+  if (!km) { showToast('⚠ Distance requise'); return; }
+
+  const h = Math.floor(dur/60), m = dur%60;
+  const durStr = dur > 0 ? (h>0 ? `${h}h${m>0?String(m).padStart(2,'0'):''}` : `${m}min`) : '—';
+
+  const now = new Date();
+  const jours = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  const mois = ['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
+  const dateStr = `${jours[now.getDay()]}<br>${now.getDate()} ${mois[now.getMonth()]}`;
+
+  // Vider placeholder si premier log
+  if (firstLog) { document.getElementById('log-list').innerHTML = ''; firstLog = false; }
+
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `
+    <span class="log-date">${dateStr}</span>
+    <div class="log-info">
+      <div class="log-name">${nom}</div>
+      <div class="log-sub">${durStr}${dplus?' · '+dplus.toLocaleString()+'m D+':''}</div>
+    </div>
+    <span class="log-dist">${km} <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-faint);">km</span></span>
+  `;
+  document.getElementById('log-list').prepend(entry);
+
+  // Màj totaux
+  totalKm += km; totalSorties++; totalMinutes += dur; totalDplus += dplus;
+  weekData[7] += km;
+
+  // Màj UI suivi
+  document.getElementById('suivi-total').innerHTML = `${totalKm}<span class="metric-unit"> km</span>`;
+  document.getElementById('suivi-nb').innerHTML = totalSorties;
+  const th = Math.floor(totalMinutes/60), tm = totalMinutes%60;
+  document.getElementById('suivi-temps').innerHTML = `${th}<span class="metric-unit">h${tm>0?String(tm).padStart(2,'0'):''}</span>`;
+
+  // Màj dashboard
+  document.getElementById('dash-km').innerHTML = `${weekData[7]}<span class="metric-unit"> km</span>`;
+  document.getElementById('dash-sorties').innerHTML = totalSorties;
+  document.getElementById('dash-dplus').innerHTML = `${totalDplus.toLocaleString()}<span class="metric-unit"> m</span>`;
+
+  // Màj progression
+  const pct = Math.min(100, Math.round(totalKm/5));
+  document.getElementById('progress-fill').style.width = pct+'%';
+  document.getElementById('done-km').textContent = totalKm;
+  document.getElementById('progress-result').textContent = `${pct}% — ${pct>=80?'Excellent !':pct>=50?'Bonne progression !':'Continue comme ça !'}`;
+
+  drawChart();
+  closeModal();
+  ['m-nom','m-km','m-dur','m-dplus'].forEach(id => document.getElementById(id).value='');
+  showToast(`✓ ${km} km enregistrés`);
+}
+
+// ── FORM ───────────────────────────────────────────────
+function setMode(mode) {
+  document.getElementById('btn-fc').classList.toggle('active', mode==='fc');
+  document.getElementById('btn-rpe').classList.toggle('active', mode==='rpe');
+  document.getElementById('zone-fc').style.display = mode==='fc'?'block':'none';
+  document.getElementById('zone-rpe').style.display = mode==='rpe'?'block':'none';
+}
+function connecter(btn) {
+  btn.textContent='Connexion…'; btn.disabled=true;
+  setTimeout(()=>{ btn.textContent='Connecté ✓'; btn.classList.add('connected'); btn.disabled=false; showToast('Connexion établie ✓'); },1500);
+}
+document.getElementById('niveau').addEventListener('change', checkBiere);
+document.getElementById('objectif').addEventListener('change', checkBiere);
+function checkBiere() {
+  const isBiere = document.getElementById('niveau').value.includes('Bière')||document.getElementById('objectif').value.includes('bière');
+  document.getElementById('biere-banner').style.display = isBiere?'flex':'none';
+}
+
+// ── GÉNÉRATEUR ─────────────────────────────────────────
+async function genererPlan() {
+  if (!apiKey) { alert('Veuillez saisir votre clé API Anthropic en haut de la page.'); return; }
+  const niveau = document.getElementById('niveau').value;
+  const objectif = document.getElementById('objectif').value;
+  const sorties = document.getElementById('sorties').value;
+  const duree = document.getElementById('duree').value;
+  const contraintes = document.getElementById('contraintes').value;
+  const modeFC = document.getElementById('btn-fc').classList.contains('active');
+  const fcmax = document.getElementById('fcmax').value;
+  const ftp = document.getElementById('ftp').value;
+  const isBiere = niveau.includes('Bière')||objectif.includes('bière');
+  const modeTexte = modeFC
+    ? `Mode FC : FC max ${fcmax} bpm${ftp?', FTP '+ftp+'W':' (pas de capteur de puissance, zones FC uniquement)'}. Zones Z1 à Z5 en bpm.`
+    : 'Sans capteur (RPE 1–10 uniquement).';
+  const biereInstructions = isBiere?'PROFIL "BIÈRE MÉRITÉE" : séances tranquilles Z1-Z2, aucun intervalle, descriptions décalées et humoristiques. Ex: "1h30 en mode touriste, on s\'arrête si le paysage est beau".':'';
+
+  const spinner = document.getElementById('gen-spinner');
+  const errDiv = document.getElementById('gen-error');
+  const result = document.getElementById('gen-result');
+  const btn = document.getElementById('btn-gen');
+  spinner.style.display='block'; errDiv.style.display='none'; result.innerHTML=''; btn.disabled=true;
+
+  const prompt = `Tu es un coach cyclisme expert francophone. ${biereInstructions}
+Profil : Niveau ${niveau}, Objectif ${objectif}, ${sorties} par semaine pendant ${duree}, ${modeTexte}, Contraintes : ${contraintes}.
+Réponds UNIQUEMENT en JSON valide sans markdown ni balises :
+{"titre":"...","description":"...","semaines":[{"numero":1,"nom":"...","charge":"légère","seances":[{"jour":"Lun","type":"Repos","duree":"","detail":"Repos"},{"jour":"Mar","type":"Endurance","duree":"1h30","detail":"description courte"},{"jour":"Mer","type":"Repos","duree":"","detail":"Repos"},{"jour":"Jeu","type":"Seuil","duree":"1h15","detail":"description courte"},{"jour":"Ven","type":"Repos","duree":"","detail":"Repos"},{"jour":"Sam","type":"Longue","duree":"3h","detail":"description courte"},{"jour":"Dim","type":"Endurance","duree":"1h","detail":"description courte"}]}]}
+IMPORTANT: Genere EXACTEMENT 1 semaine. Descriptions maximum 8 mots. JSON valide obligatoire.
+Types autorisés : Repos, Endurance, Seuil, Intensité, Longue. charge = légère / modérée / élevée.`;
+
+  try {
+    const resp = await fetch('/.netlify/functions/claude',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:4096,messages:[{role:'user',content:prompt}]})
+    });
+    if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||`HTTP ${resp.status}`);}
+    const data = await resp.json();
+    const text = (data.content||[]).map(i=>i.text||'').join('');
+    const m = text.match(/\{[\s\S]*\}/);
+    if(!m) throw new Error('Pas de JSON valide dans la réponse.');
+    const plan = JSON.parse(m[0]);
+
+    // Affichage dans générateur
+    const badgeClass={Repos:'badge-repos',Endurance:'badge-endurance',Seuil:'badge-seuil',Intensité:'badge-intensite',Longue:'badge-sortie'};
+    const chargeColor={'légère':'var(--accent)','modérée':'var(--accent-cool)','élevée':'var(--danger)'};
+    let html = isBiere
+      ? `<div class="biere-banner"><div class="biere-emoji">🍺</div><div><div class="biere-title">${plan.titre}</div><div class="biere-sub">${plan.description}</div></div></div>`
+      : `<div class="ai-banner"><strong>${plan.titre}</strong>${plan.description}</div>`;
+    for(const sem of plan.semaines){
+      html+=`<div class="card"><div class="week-header"><span class="week-title">Semaine ${sem.numero} — ${sem.nom}</span><span class="week-charge" style="color:${chargeColor[sem.charge]||'var(--ink-dim)'};">Charge ${sem.charge}</span></div>`;
+      for(const s of sem.seances){
+        const bc=badgeClass[s.type]||'badge-repos';
+        html+=`<div class="day-row"><span class="day-name">${String(s.jour).substring(0,3).toUpperCase()}</span><div style="flex:1"><div class="session-name">${s.detail||s.type}</div>${s.duree?`<div class="session-detail">${s.duree}</div>`:''}</div><span class="badge ${bc}">${s.type}</span></div>`;
+      }
+      html+='</div>';
+    }
+    result.innerHTML = html;
+
+    // Persister dans "Mon Plan"
+    document.getElementById('plan-empty').style.display='none';
+    document.getElementById('plan-content').style.display='block';
+    document.getElementById('plan-titre').textContent = plan.titre;
+    document.getElementById('plan-desc').textContent = plan.description;
+    let weeksHtml='';
+    for(const sem of plan.semaines){
+      weeksHtml+=`<div class="card"><div class="week-header"><span class="week-title">Semaine ${sem.numero} — ${sem.nom}</span><span class="week-charge" style="color:${chargeColor[sem.charge]||'var(--ink-dim)'};">Charge ${sem.charge}</span></div>`;
+      for(const s of sem.seances){
+        const bc=badgeClass[s.type]||'badge-repos';
+        weeksHtml+=`<div class="day-row"><span class="day-name">${String(s.jour).substring(0,3).toUpperCase()}</span><div style="flex:1"><div class="session-name">${s.detail||s.type}</div>${s.duree?`<div class="session-detail">${s.duree}</div>`:''}</div><span class="badge ${bc}">${s.type}</span></div>`;
+      }
+      weeksHtml+='</div>';
+    }
+    document.getElementById('plan-weeks').innerHTML = weeksHtml;
+
+    // Màj prochaine séance dashboard
+    const prochaine = plan.semaines[0]?.seances?.find(s=>s.type!=='Repos');
+    if(prochaine){
+      document.getElementById('next-session-empty').style.display='none';
+      document.getElementById('next-session-content').style.display='flex';
+      const days=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+      const now=new Date(); now.setDate(now.getDate()+1);
+      const mois=['jan','fév','mar','avr','mai','juin','juil','août','sep','oct','nov','déc'];
+      document.getElementById('next-day').textContent=days[now.getDay()];
+      document.getElementById('next-date').textContent=`${now.getDate()} ${mois[now.getMonth()]}`;
+      document.getElementById('next-title').textContent=prochaine.detail||prochaine.type;
+      document.getElementById('next-detail').textContent=prochaine.duree||'';
+      document.getElementById('next-note').textContent=`Type · ${prochaine.type}`;
+    }
+
+    // Màj header + onboarding
+    document.getElementById('meta-niveau').textContent=niveau.replace('🍺 ','');
+    document.getElementById('meta-objectif').textContent=objectif.replace('🍺 ','').split('(')[0].trim();
+    document.getElementById('ob1').classList.add('done');
+    document.getElementById('ob1-num').textContent='01 · ✓ FAIT';
+
+    showToast('Plan généré et sauvegardé ✓');
+  } catch(e){
+    errDiv.textContent='⚠ '+e.message+' — Vérifiez votre clé API et réessayez.';
+    errDiv.style.display='block';
+  } finally{
+    spinner.style.display='none'; btn.disabled=false;
+  }
+}
+
+// ── TOAST ──────────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ── INIT ───────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  setTimeout(drawChart,100);
+  window.addEventListener('resize',drawChart);
+  document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+});
+</script>
+</body>
+</html>
